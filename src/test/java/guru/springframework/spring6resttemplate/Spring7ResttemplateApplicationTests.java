@@ -1,4 +1,4 @@
-package guru.springframework.spring7resttemplate;
+package guru.springframework.spring6resttemplate;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
