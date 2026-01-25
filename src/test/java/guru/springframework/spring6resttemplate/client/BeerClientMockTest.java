@@ -1,7 +1,5 @@
 package guru.springframework.spring6resttemplate.client;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import guru.springframework.spring6resttemplate.config.OAuthClientInterceptor;
 import guru.springframework.spring6resttemplate.config.RestTemplateBuilderConfig;
 import guru.springframework.spring6resttemplate.model.BeerDTO;
@@ -9,13 +7,10 @@ import guru.springframework.spring6resttemplate.model.BeerDTOPageImpl;
 import guru.springframework.spring6resttemplate.model.BeerStyle;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.client.RestClientTest;
+import org.springframework.boot.restclient.RestTemplateBuilder;
+import org.springframework.boot.restclient.test.autoconfigure.RestClientTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.web.client.MockServerRestTemplateCustomizer;
-import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
@@ -30,10 +25,11 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.net.URI;
@@ -51,30 +47,32 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 /**
  * Created by jt, Spring Framework Guru.
  */
-@RestClientTest
+@RestClientTest(BeerClientImpl.class)
 @Import(RestTemplateBuilderConfig.class)
 public class BeerClientMockTest {
 
     static final String URL = "http://localhost:8080";
     public static final String BEARER_TEST = "Bearer test";
 
+    @Autowired
     BeerClient beerClient;
 
+    @Autowired
     MockRestServiceServer server;
 
     @Autowired
-    RestTemplateBuilder restTemplateBuilderConfigured;
+    RestTemplateBuilder restTemplateBuilder;
 
     @Autowired
     ObjectMapper objectMapper;
 
-    @Mock
-    RestTemplateBuilder mockRestTemplateBuilder = new RestTemplateBuilder(new MockServerRestTemplateCustomizer());
+    @Autowired
+    ClientRegistrationRepository clientRegistrationRepository;
 
     BeerDTO dto;
     String dtoJson;
 
-    @MockBean
+    @MockitoBean
     OAuth2AuthorizedClientManager manager;
 
     @TestConfiguration
@@ -101,11 +99,10 @@ public class BeerClientMockTest {
         }
     }
 
-    @Autowired
-    ClientRegistrationRepository clientRegistrationRepository;
+
 
     @BeforeEach
-    void setUp() throws JsonProcessingException {
+    void setUp() {
         ClientRegistration clientRegistration = clientRegistrationRepository
                 .findByRegistrationId("springauth");
 
@@ -115,19 +112,17 @@ public class BeerClientMockTest {
         when(manager.authorize(any())).thenReturn(new OAuth2AuthorizedClient(clientRegistration,
                 "test", token));
 
-        RestTemplate restTemplate = restTemplateBuilderConfigured.build();
-        server = MockRestServiceServer.bindTo(restTemplate).build();
-        when(mockRestTemplateBuilder.build()).thenReturn(restTemplate);
-        beerClient = new BeerClientImpl(mockRestTemplateBuilder);
+        //server = MockRestServiceServer.bindTo(restTemplate).build();
+        //beerClient = new BeerClientImpl(restTemplateBuilder);
         dto = getBeerDto();
         dtoJson = objectMapper.writeValueAsString(dto);
     }
 
     @Test
-    void testListBeersWithQueryParam() throws JsonProcessingException {
+    void testListBeersWithQueryParam() {
         String response = objectMapper.writeValueAsString(getPage());
 
-        URI uri = UriComponentsBuilder.fromHttpUrl(URL + BeerClientImpl.GET_BEER_PATH)
+        URI uri = UriComponentsBuilder.fromUriString(URL + BeerClientImpl.GET_BEER_PATH)
                 .queryParam("beerName", "ALE")
                 .build().toUri();
 
@@ -220,7 +215,7 @@ public class BeerClientMockTest {
     }
 
     @Test
-    void testListBeers() throws JsonProcessingException {
+    void testListBeers() {
         String payload = objectMapper.writeValueAsString(getPage());
 
         server.expect(method(HttpMethod.GET))
